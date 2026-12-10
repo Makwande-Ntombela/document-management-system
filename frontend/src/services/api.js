@@ -1,11 +1,44 @@
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5100'
+const TOKEN_KEY = 'dms_token'
 
-export async function getHealth() {
-  const response = await fetch(`${API_URL}/api/health`)
+export const getToken = () => sessionStorage.getItem(TOKEN_KEY)
+export const setToken = (token) => sessionStorage.setItem(TOKEN_KEY, token)
+export const clearToken = () => sessionStorage.removeItem(TOKEN_KEY)
 
-  if (!response.ok) {
-    throw new Error(`The API returned status ${response.status}`)
+export async function apiFetch(path, options = {}) {
+  const token = getToken()
+  const headers = new Headers(options.headers)
+
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (options.body && !(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json')
   }
 
-  return response.json()
+  let response
+  try {
+    response = await fetch(`${API_URL}${path}`, { ...options, headers })
+  } catch {
+    throw new Error('Cannot reach the server. It may be waking up, so try again in a minute.')
+  }
+
+  if (response.status === 401 && token) {
+    clearToken()
+    window.dispatchEvent(new Event('auth:expired'))
+  }
+
+  const data = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    throw new Error(data?.message ?? `Request failed (${response.status})`)
+  }
+
+  return data
 }
+
+export const login = (email, password) =>
+  apiFetch('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  })
+
+export const getMe = () => apiFetch('/api/auth/me')

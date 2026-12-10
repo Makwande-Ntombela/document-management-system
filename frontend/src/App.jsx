@@ -1,34 +1,20 @@
-import { useEffect, useState } from 'react'
-import { getHealth } from './services/api'
+import { Navigate, Route, Routes } from 'react-router'
+import Layout from './components/Layout'
+import ProtectedRoute from './components/ProtectedRoute'
+import DashboardPage from './pages/DashboardPage'
+import LoginPage from './pages/LoginPage'
 
 function App() {
-  const [health, setHealth] = useState(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    getHealth()
-      .then(setHealth)
-      .catch((err) => setError(err.message))
-  }, [])
-
   return (
-    <main className="container py-5">
-      <h1 className="mb-4">Document Management System</h1>
-
-      {!health && !error && (
-        <div className="alert alert-info">Contacting the API...</div>
-      )}
-
-      {error && (
-        <div className="alert alert-danger">Cannot reach the API: {error}</div>
-      )}
-
-      {health && (
-        <div className="alert alert-success">
-          API status: <strong>{health.status}</strong> ({health.framework})
-        </div>
-      )}
-    </main>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<DashboardPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
 
