@@ -1,0 +1,34 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.local
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.pem
+*.key
+
+# .NET build output and Visual Studio
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+publish/
+TestResults/
+
+# React / Node
+node_modules/
+dist/
+coverage/
+npm-debug.log*
+
+# Hosting and editor files
+.netlify/
+.vscode/
+
+# Operating system and logs
+Thumbs.db
+.DS_Store
+*.log
