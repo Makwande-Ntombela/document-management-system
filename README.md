@@ -7,7 +7,7 @@ A web application for uploading, approving and reporting on invoices and credit 
 In development.
 
 - [x] React frontend and ASP.NET Core API connected
-- [ ] Database
+- [x] Database
 - [ ] Login and roles
 - [ ] Document upload
 - [ ] AI data extraction
