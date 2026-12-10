@@ -1,5 +1,7 @@
 using DocumentManagement.Api.Data;
 using Microsoft.EntityFrameworkCore;
+using DocumentManagement.Api.Models;
+using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +15,10 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(connectionString));
+
+builder.Services.AddIdentityCore<ApplicationUser>()
+    .AddRoles<IdentityRole>()
+    .AddEntityFrameworkStores<ApplicationDbContext>();
 
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
