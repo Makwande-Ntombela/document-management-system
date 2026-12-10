@@ -5,6 +5,7 @@ import {
   deleteDocument, getDocument, getDocumentFile, replaceDocumentFile,
   retryExtraction, saveDocument,
 } from '../services/api'
+import ActivityTimeline from '../components/ActivityTimeline'
 
 const FIELDS = [
   ['vendorName', 'Vendor', 'text'],
@@ -196,7 +197,9 @@ function ReviewPage() {
             </button>
           )}
         </form>
+        
       </div>
+            <ActivityTimeline id={id} version={data} />
     </>
   )
 }

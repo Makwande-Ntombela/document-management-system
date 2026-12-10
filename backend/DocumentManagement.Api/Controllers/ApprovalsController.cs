@@ -13,7 +13,8 @@ namespace DocumentManagement.Api.Controllers;
 [Route("api/[controller]")]
 public class ApprovalsController(
     ApplicationDbContext db,
-    ApprovalWorkflowService workflow) : ControllerBase
+    ApprovalWorkflowService workflow,
+    NotificationService notifications) : ControllerBase
 {
     private const string Approvers = "Admin,Reviewer,Manager,Finance";
 
@@ -90,6 +91,7 @@ public class ApprovalsController(
         if (problem is not null) return Invalid(problem);
 
         workflow.Submit(document, UserId);
+        await notifications.AddAsync(document, UserId, null, cancellationToken);
 
         return await Save(cancellationToken);
     }
@@ -126,6 +128,7 @@ public class ApprovalsController(
             return Invalid("Give a reason for rejecting.");
 
         workflow.Decide(document, UserId, decision, comment);
+        await notifications.AddAsync(document, UserId, comment, cancellationToken);
 
         return await Save(cancellationToken);
     }

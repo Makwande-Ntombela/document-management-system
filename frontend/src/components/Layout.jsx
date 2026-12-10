@@ -1,11 +1,28 @@
-import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import { NAV_ITEMS } from '../navigation'
+import { getNotifications } from '../services/api'
 
 function Layout() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
+  const [unread, setUnread] = useState(0)
+  const { pathname } = useLocation()
+
+  // Refresh the unread number on every page change and every 30 seconds
+  useEffect(() => {
+    const load = () => getNotifications().then((n) => setUnread(n.unread)).catch(() => {})
+
+    load()
+    const timer = setInterval(load, 30000)
+    window.addEventListener('notifications:changed', load)
+
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('notifications:changed', load)
+    }
+  }, [pathname])
 
   const items = NAV_ITEMS.filter(
     (item) => !item.roles || item.roles.some((role) => user.roles.includes(role)),
@@ -28,6 +45,9 @@ function Layout() {
                   <NavLink className="nav-link" to={item.path} end
                     onClick={() => setOpen(false)}>
                     {item.label}
+                    {item.path === '/notifications' && unread > 0 && (
+                      <span className="badge bg-danger ms-1">{unread}</span>
+                    )}
                   </NavLink>
                 </li>
               ))}

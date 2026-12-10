@@ -10,6 +10,7 @@ import DocumentsPage from './pages/DocumentsPage'
 import UploadPage from './pages/UploadPage'
 import ReviewPage from './pages/ReviewPage'
 import ApprovalsPage from './pages/ApprovalsPage'
+import NotificationsPage from './pages/NotificationsPage'
 
 const PAGES = {
   '/': <DashboardPage />,
@@ -17,6 +18,7 @@ const PAGES = {
   '/upload': <UploadPage />,
   '/documents': <DocumentsPage />, 
   '/approvals': <ApprovalsPage />,
+  '/notifications': <NotificationsPage />,
 }
 
 function App() {

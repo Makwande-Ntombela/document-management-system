@@ -105,3 +105,10 @@ export function replaceDocumentFile(id, file) {
 
   return apiFetch(`/api/documents/${id}/file`, { method: 'POST', body: form })
 }
+
+export const getNotifications = () => apiFetch('/api/notifications')
+
+export const readAllNotifications = () =>
+  apiFetch('/api/notifications/read-all', { method: 'POST' })
+
+export const getAudit = (id) => apiFetch(`/api/audit/${id}`)
