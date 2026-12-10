@@ -23,8 +23,11 @@ public class UsersController(
 
         foreach (var user in users)
         {
+            // A long lockout means disabled; short ones come from wrong passwords
+            var isDisabled = user.LockoutEnd > DateTimeOffset.UtcNow.AddYears(1);
+
             result.Add(new UserDto(user.Id, user.Email!, user.FullName,
-                await userManager.GetRolesAsync(user)));
+                await userManager.GetRolesAsync(user), isDisabled));
         }
 
         return Ok(result);
@@ -89,6 +92,70 @@ public class UsersController(
 
         await Audit("RoleChanged",
             $"{user.Email}: {string.Join(", ", oldRoles)} to {request.Role}");
+
+        return NoContent();
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(string id)
+    {
+        if (id == User.FindFirst("sub")?.Value)
+        {
+            return BadRequest(new { message = "You cannot delete your own account." });
+        }
+
+        var user = await userManager.FindByIdAsync(id);
+
+        if (user is null)
+        {
+            return NotFound(new { message = "User not found." });
+        }
+
+        // The assessors need one working login for each role
+        if (Roles.All.Any(role => user.Email == $"{role.ToLowerInvariant()}@dms.test"))
+        {
+            return BadRequest(new { message = "The test accounts cannot be deleted." });
+        }
+
+        var hasHistory =
+            await db.Documents.AnyAsync(d => d.UploadedByUserId == id) ||
+            await db.ApprovalActions.AnyAsync(a => a.UserId == id) ||
+            await db.AuditLogs.AnyAsync(a => a.UserId == id);
+
+        if (hasHistory)
+        {
+            await userManager.SetLockoutEnabledAsync(user, true);
+            await userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow.AddYears(100));
+            await userManager.UpdateSecurityStampAsync(user);
+            await Audit("UserDisabled", user.Email!);
+
+            return Ok(new { message = "This user has history, so the account was disabled instead." });
+        }
+
+        var result = await userManager.DeleteAsync(user);
+
+        if (!result.Succeeded)
+        {
+            return BadRequest(new { message = "The user could not be deleted." });
+        }
+
+        await Audit("UserDeleted", user.Email!);
+
+        return Ok(new { message = "User deleted." });
+    }
+
+    [HttpPost("{id}/enable")]
+    public async Task<IActionResult> Enable(string id)
+    {
+        var user = await userManager.FindByIdAsync(id);
+
+        if (user is null)
+        {
+            return NotFound(new { message = "User not found." });
+        }
+
+        await userManager.SetLockoutEndDateAsync(user, null);
+        await Audit("UserEnabled", user.Email!);
 
         return NoContent();
     }

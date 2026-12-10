@@ -72,3 +72,18 @@ export async function getDocumentFile(id) {
 
   return response.blob()
 }
+
+export const getDocument = (id) => apiFetch(`/api/documents/${id}`)
+
+export const saveDocument = (id, fields) =>
+  apiFetch(`/api/documents/${id}`, { method: 'PUT', body: JSON.stringify(fields) })
+
+export const retryExtraction = (id) =>
+  apiFetch(`/api/documents/${id}/extract`, { method: 'POST' })
+
+export const deleteDocument = (id) =>
+  apiFetch(`/api/documents/${id}`, { method: 'DELETE' })
+
+export const deleteUser = (id) => apiFetch(`/api/users/${id}`, { method: 'DELETE' })
+
+export const enableUser = (id) => apiFetch(`/api/users/${id}/enable`, { method: 'POST' })

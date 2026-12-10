@@ -8,6 +8,7 @@ import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import DocumentsPage from './pages/DocumentsPage'
 import UploadPage from './pages/UploadPage'
+import ReviewPage from './pages/ReviewPage'
 
 const PAGES = {
   '/': <DashboardPage />,
@@ -22,6 +23,7 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
+          <Route path="/documents/:id" element={<ReviewPage />} />
           {NAV_ITEMS.map((item) => (
             <Route key={item.path} element={<ProtectedRoute roles={item.roles} />}>
               <Route path={item.path}

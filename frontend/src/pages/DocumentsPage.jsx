@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { getDocumentFile, getDocuments } from '../services/api'
+import { Link } from 'react-router'
+import { getDocuments } from '../services/api'
+
+const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' })
 
 function DocumentsPage() {
   const [documents, setDocuments] = useState(null)
@@ -8,18 +11,6 @@ function DocumentsPage() {
   useEffect(() => {
     getDocuments().then(setDocuments).catch((err) => setError(err.message))
   }, [])
-
-  async function view(id) {
-    const tab = window.open('', '_blank')
-
-    try {
-      const blob = await getDocumentFile(id)
-      if (tab) tab.location = URL.createObjectURL(blob)
-    } catch (err) {
-      tab?.close()
-      setError(err.message)
-    }
-  }
 
   return (
     <>
@@ -33,23 +24,22 @@ function DocumentsPage() {
           <table className="table align-middle">
             <thead>
               <tr>
-                <th>File</th><th>Type</th><th>Status</th>
-                <th>Uploaded by</th><th>Uploaded</th><th></th>
+                <th>File</th><th>Type</th><th>Vendor</th><th>Number</th><th className="text-end">Total</th>
+                <th>Status</th><th>Uploaded by</th>
               </tr>
             </thead>
             <tbody>
               {documents.map((d) => (
                 <tr key={d.id}>
-                  <td>{d.fileName}</td>
+                  <td><Link to={`/documents/${d.id}`}>{d.fileName}</Link></td>
                   <td>{d.documentType === 'CreditNote' ? 'Credit note' : 'Invoice'}</td>
-                  <td>{d.status}</td>
-                  <td>{d.uploadedBy}</td>
-                  <td>{new Date(d.uploadedAt).toLocaleString()}</td>
-                  <td>
-                    <button className="btn btn-sm btn-outline-primary" onClick={() => view(d.id)}>
-                      View
-                    </button>
+                  <td>{d.vendorName}</td>
+                  <td>{d.invoiceNumber}</td>
+                  <td className="text-end">
+                    {d.signedTotal === null ? '' : money.format(d.signedTotal)}
                   </td>
+                  <td>{d.submissionNumber === 0 ? 'Draft' : d.status}</td>
+                  <td>{d.uploadedBy}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
 import { uploadDocument } from '../services/api'
 
 const MAX_BYTES = 10 * 1024 * 1024
@@ -7,15 +7,13 @@ const MAX_BYTES = 10 * 1024 * 1024
 function UploadPage() {
   const [documentType, setDocumentType] = useState('Invoice')
   const [file, setFile] = useState(null)
-  const [inputKey, setInputKey] = useState(0)
+  const navigate = useNavigate()
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
 
   async function handleSubmit(event) {
     event.preventDefault()
     setError('')
-    setSuccess('')
 
     if (file.size > MAX_BYTES) {
       setError('The file is larger than 10 MB.')
@@ -24,10 +22,8 @@ function UploadPage() {
 
     setBusy(true)
     try {
-      await uploadDocument(file, documentType)
-      setSuccess(`${file.name} was uploaded.`)
-      setFile(null)
-      setInputKey((key) => key + 1)
+      const result = await uploadDocument(file, documentType)
+      navigate(`/documents/${result.id}`)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -39,11 +35,6 @@ function UploadPage() {
     <div style={{ maxWidth: 520 }}>
       <h1 className="h3 mb-3">Upload a document</h1>
       {error && <div className="alert alert-danger">{error}</div>}
-      {success && (
-        <div className="alert alert-success">
-          {success} <Link to="/documents">View documents</Link>
-        </div>
-      )}
 
       <form onSubmit={handleSubmit}>
         <label className="form-label" htmlFor="type">Document type</label>
@@ -54,12 +45,12 @@ function UploadPage() {
         </select>
 
         <label className="form-label" htmlFor="file">File (PDF, JPG, PNG or TIFF, up to 10 MB)</label>
-        <input key={inputKey} id="file" type="file" className="form-control mb-3" required
+        <input id="file" type="file" className="form-control mb-3" required
           accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff"
           onChange={(e) => setFile(e.target.files[0])} />
 
         <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Uploading...' : 'Upload'}
+          {busy ? 'Uploading and reading...' : 'Upload'}
         </button>
       </form>
     </div>

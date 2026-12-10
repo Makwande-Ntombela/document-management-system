@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
-import { changeRole, createUser, getUsers } from '../services/api'
+import { changeRole, createUser, deleteUser, enableUser, getUsers } from '../services/api'
 
 const ROLES = ['Admin', 'Reviewer', 'Manager', 'Finance', 'Viewer']
 const EMPTY_FORM = { fullName: '', email: '', password: '', role: 'Viewer' }
@@ -23,9 +23,9 @@ function AdminUsersPage() {
     setMessage('')
 
     try {
-      await action()
+      const result = await action()
       setUsers(await getUsers())
-      setMessage(successMessage)
+      setMessage(result?.message ?? successMessage)
       return true
     } catch (err) {
       setError(err.message)
@@ -36,6 +36,10 @@ function AdminUsersPage() {
   async function handleCreate(event) {
     event.preventDefault()
     if (await run(() => createUser(form), 'User created.')) setForm(EMPTY_FORM)
+  }
+
+  function handleDelete(u) {
+    if (window.confirm(`Delete ${u.email}?`)) run(() => deleteUser(u.id), 'User deleted.')
   }
 
   return (
@@ -71,12 +75,15 @@ function AdminUsersPage() {
       <div className="table-responsive">
         <table className="table align-middle">
           <thead>
-            <tr><th>Name</th><th>Email</th><th>Role</th></tr>
+            <tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr>
           </thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id}>
-                <td>{u.fullName}</td>
+                <td>
+                  {u.fullName}
+                  {u.isDisabled && <span className="badge text-bg-secondary ms-2">Disabled</span>}
+                </td>
                 <td>{u.email}</td>
                 <td>
                   <select className="form-select form-select-sm"
@@ -85,6 +92,18 @@ function AdminUsersPage() {
                     onChange={(e) => run(() => changeRole(u.id, e.target.value), 'Role updated.')}>
                     {ROLES.map((role) => <option key={role}>{role}</option>)}
                   </select>
+                </td>
+                <td className="text-end">
+                  {u.isDisabled ? (
+                    <button className="btn btn-sm btn-outline-secondary"
+                      onClick={() => run(() => enableUser(u.id), 'User enabled.')}>
+                      Enable
+                    </button>
+                  ) : u.id !== currentUser.id && (
+                    <button className="btn btn-sm btn-outline-danger" onClick={() => handleDelete(u)}>
+                      Delete
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

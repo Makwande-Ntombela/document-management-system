@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using DocumentManagement.Api.Data;
 using DocumentManagement.Api.DTOs;
 using DocumentManagement.Api.Models;
@@ -6,6 +7,7 @@ using DocumentManagement.Api.Models.Enums;
 using DocumentManagement.Api.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using ApiException = Google.GenAI.ApiException;
 
 namespace DocumentManagement.Api.Controllers;
 
@@ -14,8 +16,12 @@ namespace DocumentManagement.Api.Controllers;
 public class DocumentsController(
     ApplicationDbContext db,
     DocumentStorageService storage,
-    IConfiguration configuration) : ControllerBase
+    DocumentExtractionService extraction,
+    IConfiguration configuration,
+    ILogger<DocumentsController> logger) : ControllerBase
 {
+    private string UserId => User.FindFirst("sub")!.Value;
+
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
@@ -29,17 +35,55 @@ public class DocumentsController(
         return Ok(documents.Select(DocumentDto.From));
     }
 
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
+    {
+        var document = await Find(id, cancellationToken);
+        if (document is null) return Missing();
+
+        var latest = await db.ExtractionResults
+            .Where(x => x.DocumentId == id)
+            .OrderByDescending(x => x.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var warnings = new List<string>();
+
+        if (latest is { IsSuccessful: false })
+        {
+            warnings.Add($"{latest.ErrorMessage} Click 'Read again with AI', or type the details in.");
+        }
+        else if (latest?.RawJson is not null)
+        {
+            var kind = DocumentExtractionService.Parse(latest.RawJson).DocumentKind;
+
+            if (!IsFinancial(kind))
+            {
+                warnings.Add("This document is neither an invoice nor a credit note.");
+            }
+            else if (kind == "credit_note" && document.DocumentType == DocumentType.Invoice)
+            {
+                warnings.Add("This looks like a credit note, but it is marked as an invoice. Change the type and save.");
+            }
+            else if (kind == "invoice" && document.DocumentType == DocumentType.CreditNote)
+            {
+                warnings.Add("This looks like an invoice, but it is marked as a credit note. Change the type and save.");
+            }
+        }
+
+        return Ok(new
+        {
+            document = DocumentDto.From(document),
+            canEdit = CanEdit(document),
+            canDelete = CanDelete(document),
+            warnings
+        });
+    }
+
     [HttpGet("{id:guid}/file")]
     public async Task<IActionResult> GetFile(Guid id, CancellationToken cancellationToken)
     {
-        var document = await db.Documents
-            .VisibleTo(User)
-            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
-
-        if (document is null)
-        {
-            return NotFound(new { message = "Document not found." });
-        }
+        var document = await Find(id, cancellationToken);
+        if (document is null) return Missing();
 
         var bytes = await storage.DownloadAsync(document.StorageKey, cancellationToken);
 
@@ -79,12 +123,21 @@ public class DocumentsController(
             return Invalid("The file name is too long.");
 
         var id = Guid.NewGuid();
-        var userId = User.FindFirst("sub")!.Value;
+        var (fields, result) = await RunExtraction(
+            id, bytes, signature.Value.ContentType, cancellationToken);
+
+        if (fields is not null && !IsFinancial(fields.DocumentKind))
+        {
+            Audit("UploadRejected", null, $"Not an invoice or credit note: {fileName}");
+            await db.SaveChangesAsync(cancellationToken);
+
+            return Invalid("This document is neither an invoice nor a credit note, so it was not uploaded.");
+        }
 
         var document = new Document
         {
             Id = id,
-            UploadedByUserId = userId,
+            UploadedByUserId = UserId,
             DocumentType = documentType,
             FileName = fileName,
             ContentType = signature.Value.ContentType,
@@ -93,19 +146,16 @@ public class DocumentsController(
             StorageKey = $"{DateTime.UtcNow:yyyy/MM}/{id}{extension}"
         };
 
+        Apply(document, fields);
+
         await storage.UploadAsync(
             document.StorageKey, bytes, document.ContentType, cancellationToken);
 
         try
         {
             db.Documents.Add(document);
-            db.AuditLogs.Add(new AuditLog
-            {
-                UserId = userId,
-                DocumentId = id,
-                Action = "DocumentUploaded",
-                Details = $"{documentType}: {fileName}"
-            });
+            db.ExtractionResults.Add(result);
+            Audit("DocumentUploaded", id, $"{documentType}: {fileName}");
 
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -119,5 +169,199 @@ public class DocumentsController(
         return Ok(new { id });
     }
 
+    [HttpPost("{id:guid}/extract")]
+    public async Task<IActionResult> RetryExtraction(Guid id, CancellationToken cancellationToken)
+    {
+        var document = await Find(id, cancellationToken);
+        if (document is null) return Missing();
+        if (!CanEdit(document)) return Forbid();
+
+        var bytes = await storage.DownloadAsync(document.StorageKey, cancellationToken);
+        var (fields, result) = await RunExtraction(
+            id, bytes, document.ContentType, cancellationToken);
+
+        db.ExtractionResults.Add(result);
+
+        if (fields is not null && IsFinancial(fields.DocumentKind))
+        {
+            Apply(document, fields);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (fields is null)
+            return Invalid(result.ErrorMessage!);
+
+        return IsFinancial(fields.DocumentKind)
+            ? NoContent()
+            : Invalid("This document is neither an invoice nor a credit note. Delete it and upload the correct file.");
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
+    {
+        var document = await Find(id, cancellationToken);
+        if (document is null) return Missing();
+        if (!CanDelete(document)) return Invalid("Only the uploader or an Admin can delete, and only drafts.");
+
+        db.ExtractionResults.RemoveRange(
+            db.ExtractionResults.Where(x => x.DocumentId == id));
+        db.DuplicateMatches.RemoveRange(
+            db.DuplicateMatches.Where(m => m.DocumentId == id || m.MatchedDocumentId == id));
+        db.Documents.Remove(document);
+        Audit("DocumentDeleted", id, document.FileName);
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await storage.DeleteAsync(document.StorageKey);
+        }
+        catch (Exception ex)
+        {
+            // The record is gone; a leftover file is only logged
+            logger.LogError(ex, "Could not delete file {StorageKey}", document.StorageKey);
+        }
+
+        return NoContent();
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(
+        Guid id, UpdateDocumentRequest request, CancellationToken cancellationToken)
+    {
+        var document = await Find(id, cancellationToken);
+        if (document is null) return Missing();
+        if (!CanEdit(document)) return Forbid();
+
+        if (!Enum.TryParse<DocumentType>(request.DocumentType, out var type) || !Enum.IsDefined(type))
+            return Invalid("Choose Invoice or Credit note.");
+
+        var subtotal = Math.Round(Math.Abs(request.Subtotal!.Value), 2);
+        var vat = Math.Round(Math.Abs(request.VatAmount!.Value), 2);
+        var total = Math.Round(Math.Abs(request.TotalAmount!.Value), 2);
+
+        if (total == 0 || total >= 1_000_000_000_000m)
+            return Invalid("Enter a realistic total above zero.");
+
+        if (Math.Abs(subtotal + vat - total) > 0.02m)
+            return Invalid("Subtotal plus VAT must equal the total.");
+
+        var vendor = request.VendorName.Trim();
+        var number = request.InvoiceNumber.Trim();
+
+        if (TextNormalizer.Normalize(vendor).Length == 0 || TextNormalizer.Normalize(number).Length == 0)
+            return Invalid("Vendor and document number need letters or numbers.");
+
+        document.DocumentType = type;
+        document.VendorName = vendor;
+        document.NormalizedVendorName = TextNormalizer.Normalize(vendor);
+        document.InvoiceNumber = number;
+        document.NormalizedInvoiceNumber = TextNormalizer.Normalize(number);
+        document.DocumentDate = request.DocumentDate;
+        document.Subtotal = subtotal;
+        document.VatAmount = vat;
+        document.TotalAmount = total;
+        document.ProcessingStatus = ProcessingStatus.Confirmed;
+
+        Audit("DetailsConfirmed", id, $"{vendor} {number}, total {total}");
+        await db.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
+
+    private Task<Document?> Find(Guid id, CancellationToken cancellationToken) =>
+        db.Documents
+            .VisibleTo(User)
+            .Include(d => d.UploadedBy)
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+
+    private bool CanEdit(Document d) =>
+        d.UploadedByUserId == UserId &&
+        (d.SubmissionNumber == 0 || d.Status == DocumentStatus.Rejected);
+
+    // Drafts only: submitted documents keep their approval history
+    private bool CanDelete(Document d) =>
+        d.SubmissionNumber == 0 &&
+        (d.UploadedByUserId == UserId || User.IsInRole(Roles.Admin));
+
+    private static bool IsFinancial(string? kind) => kind is "invoice" or "credit_note";
+
+    private static string Reason(Exception ex) => ex switch
+    {
+        ApiException { StatusCode: 429 } => "The AI request limit was reached. Wait a minute.",
+        ApiException { StatusCode: >= 500 } => "The AI service is busy. Try again shortly.",
+        ApiException => "The AI rejected the request. Check the Gemini key and model name.",
+        TimeoutException => "The AI took too long to respond.",
+        _ => "The AI could not read this document."
+    };
+
+    private async Task<(ExtractedFields?, ExtractionResult)> RunExtraction(
+        Guid documentId, byte[] bytes, string contentType, CancellationToken cancellationToken)
+    {
+        var result = new ExtractionResult
+        {
+            DocumentId = documentId,
+            ModelName = extraction.ModelName
+        };
+
+        try
+        {
+            var outcome = await extraction.ExtractAsync(bytes, contentType, cancellationToken);
+
+            result.IsSuccessful = true;
+            result.RawJson = outcome.RawJson;
+            result.InputTokens = outcome.InputTokens;
+            result.OutputTokens = outcome.OutputTokens;
+
+            return (outcome.Fields, result);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogError(ex, "Extraction failed for document {DocumentId}", documentId);
+            result.ErrorMessage = Reason(ex);
+
+            return (null, result);
+        }
+    }
+
+    private static void Apply(Document d, ExtractedFields? f)
+    {
+        if (f is null)
+        {
+            d.ProcessingStatus = ProcessingStatus.ExtractionFailed;
+            return;
+        }
+
+        d.VendorName = Limit(f.VendorName, 200);
+        d.InvoiceNumber = Limit(f.DocumentNumber, 100);
+        d.DocumentDate = DateOnly.TryParseExact(
+            f.DocumentDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var date) ? date : null;
+        d.Subtotal = Clean(f.Subtotal);
+        d.VatAmount = Clean(f.VatAmount);
+        d.TotalAmount = Clean(f.TotalAmount);
+        d.ProcessingStatus = ProcessingStatus.Extracted;
+    }
+
+    private static string? Limit(string? value, int length) =>
+        value is null || value.Length <= length ? value : value[..length];
+
+    private static decimal? Clean(decimal? value) =>
+        value is null || Math.Abs(value.Value) >= 1_000_000_000_000m
+            ? null
+            : Math.Round(Math.Abs(value.Value), 2);
+
+    private void Audit(string action, Guid? documentId, string details) =>
+        db.AuditLogs.Add(new AuditLog
+        {
+            UserId = UserId,
+            DocumentId = documentId,
+            Action = action,
+            Details = Limit(details, 2000)
+        });
+
     private IActionResult Invalid(string message) => BadRequest(new { message });
+
+    private IActionResult Missing() => NotFound(new { message = "Document not found." });
 }
