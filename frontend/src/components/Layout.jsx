@@ -1,23 +1,43 @@
-import { Link, Outlet } from 'react-router'
+import { useState } from 'react'
+import { Link, NavLink, Outlet } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
+import { NAV_ITEMS } from '../navigation'
 
 function Layout() {
   const { user, logout } = useAuth()
+  const [open, setOpen] = useState(false)
+
+  const items = NAV_ITEMS.filter(
+    (item) => !item.roles || item.roles.some((role) => user.roles.includes(role)),
+  )
 
   return (
     <>
-      <nav className="navbar navbar-dark bg-dark">
+      <nav className="navbar navbar-expand-lg navbar-dark bg-dark">
         <div className="container">
           <Link className="navbar-brand" to="/">Document Management</Link>
-          {user.roles.includes('Admin') && (
-            <Link className="nav-link text-white me-auto ms-3" to="/admin/users">Users</Link>
-            )}
-          <div className="d-flex align-items-center gap-3 text-white">
-            <span>{user.fullName}</span>
-            <span className="badge bg-info text-dark">{user.roles.join(', ')}</span>
-            <button className="btn btn-outline-light btn-sm" onClick={logout}>
-              Log out
-            </button>
+          <button className="navbar-toggler" type="button" aria-label="Toggle menu"
+            onClick={() => setOpen(!open)}>
+            <span className="navbar-toggler-icon" />
+          </button>
+
+          <div className={`collapse navbar-collapse ${open ? 'show' : ''}`}>
+            <ul className="navbar-nav me-auto">
+              {items.map((item) => (
+                <li className="nav-item" key={item.path}>
+                  <NavLink className="nav-link" to={item.path} end
+                    onClick={() => setOpen(false)}>
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+            <div className="d-flex align-items-center gap-3 text-white">
+              <span className="badge bg-info text-dark">{user.roles.join(', ')}</span>
+              <button className="btn btn-outline-light btn-sm" onClick={logout}>
+                Log out
+              </button>
+            </div>
           </div>
         </div>
       </nav>

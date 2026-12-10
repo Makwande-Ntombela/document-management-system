@@ -50,3 +50,5 @@ export const createUser = (user) =>
 
 export const changeRole = (id, role) =>
   apiFetch(`/api/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) })
+
+export const getDashboard = () => apiFetch('/api/dashboard')

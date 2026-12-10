@@ -1,9 +1,16 @@
 import { Navigate, Route, Routes } from 'react-router'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
+import { NAV_ITEMS } from './navigation'
 import AdminUsersPage from './pages/AdminUsersPage'
+import ComingSoonPage from './pages/ComingSoonPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
+
+const PAGES = {
+  '/': <DashboardPage />,
+  '/admin/users': <AdminUsersPage />,
+}
 
 function App() {
   return (
@@ -11,10 +18,12 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route element={<ProtectedRoute roles={['Admin']} />}>
-            <Route path="/admin/users" element={<AdminUsersPage />} />
-          </Route>
+          {NAV_ITEMS.map((item) => (
+            <Route key={item.path} element={<ProtectedRoute roles={item.roles} />}>
+              <Route path={item.path}
+                element={PAGES[item.path] ?? <ComingSoonPage title={item.label} />} />
+            </Route>
+          ))}
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
