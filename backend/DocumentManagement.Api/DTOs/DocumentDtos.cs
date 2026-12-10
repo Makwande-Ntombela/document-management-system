@@ -23,6 +23,8 @@ public record DocumentDto(
     decimal? TotalAmount,
     decimal? SignedTotal)
 {
+    public bool IsPossibleDuplicate { get; init; }
+
     public static DocumentDto From(Document d) => new(
         d.Id,
         d.FileName,
@@ -42,6 +44,8 @@ public record DocumentDto(
         d.TotalAmount,
         FinancialCalculator.Signed(d.DocumentType, d.TotalAmount));
 }
+
+public record DuplicateWarning(Guid? DocumentId, string Message);
 
 public record UpdateDocumentRequest(
     [Required] string DocumentType,

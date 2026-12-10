@@ -77,6 +77,7 @@ builder.Services.AddScoped<TokenService>();
 
 builder.Services.AddHttpClient<DocumentStorageService>();
 builder.Services.AddSingleton<DocumentExtractionService>();
+builder.Services.AddScoped<DuplicateDetectionService>();
 
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")

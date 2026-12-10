@@ -96,7 +96,7 @@ function ReviewPage() {
     return error ? <div className="alert alert-danger">{error}</div> : <p>Loading...</p>
   }
 
-  const { document, canEdit, canDelete, warnings } = data
+  const { document, canEdit, canDelete, warnings, duplicates } = data
   const update = (name) => (e) => setForm({ ...form, [name]: e.target.value })
 
   return (
@@ -107,6 +107,12 @@ function ReviewPage() {
       {error && <div className="alert alert-danger">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
       {warnings.map((w) => <div key={w} className="alert alert-warning">{w}</div>)}
+      {duplicates.map((d, index) => (
+        <div key={d.documentId ?? index} className="alert alert-danger">
+          {d.message}{' '}
+          {d.documentId && <Link to={`/documents/${d.documentId}`}>Open it</Link>}
+        </div>
+      ))}
 
       <div className="row g-4">
         <div className="col-lg-7">
@@ -168,4 +174,10 @@ function ReviewPage() {
   )
 }
 
-export default ReviewPage
+// A new key gives a fresh page when you jump from one document to another
+function ReviewRoute() {
+  const { id } = useParams()
+  return <ReviewPage key={id} />
+}
+
+export default ReviewRoute

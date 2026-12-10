@@ -17,6 +17,7 @@ public class DocumentsController(
     ApplicationDbContext db,
     DocumentStorageService storage,
     DocumentExtractionService extraction,
+    DuplicateDetectionService duplicates,
     IConfiguration configuration,
     ILogger<DocumentsController> logger) : ControllerBase
 {
@@ -32,7 +33,12 @@ public class DocumentsController(
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        return Ok(documents.Select(DocumentDto.From));
+        var flagged = (await db.DuplicateMatches
+            .Select(m => m.DocumentId)
+            .ToListAsync(cancellationToken)).ToHashSet();
+
+        return Ok(documents.Select(d =>
+            DocumentDto.From(d) with { IsPossibleDuplicate = flagged.Contains(d.Id) }));
     }
 
     [HttpGet("{id:guid}")]
@@ -75,7 +81,8 @@ public class DocumentsController(
             document = DocumentDto.From(document),
             canEdit = CanEdit(document),
             canDelete = CanDelete(document),
-            warnings
+            warnings,
+            duplicates = await DuplicateWarnings(document, cancellationToken)
         });
     }
 
@@ -166,6 +173,8 @@ public class DocumentsController(
             throw;
         }
 
+        await duplicates.SaveAsync(document, cancellationToken);
+
         return Ok(new { id });
     }
 
@@ -188,6 +197,7 @@ public class DocumentsController(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await duplicates.SaveAsync(document, cancellationToken);
 
         if (fields is null)
             return Invalid(result.ErrorMessage!);
@@ -266,6 +276,7 @@ public class DocumentsController(
 
         Audit("DetailsConfirmed", id, $"{vendor} {number}, total {total}");
         await db.SaveChangesAsync(cancellationToken);
+        await duplicates.SaveAsync(document, cancellationToken);
 
         return NoContent();
     }
@@ -275,6 +286,34 @@ public class DocumentsController(
             .VisibleTo(User)
             .Include(d => d.UploadedBy)
             .FirstOrDefaultAsync(d => d.Id == id, cancellationToken);
+
+    // Other users' drafts are reported without revealing their details
+    private async Task<List<DuplicateWarning>> DuplicateWarnings(
+        Document document, CancellationToken cancellationToken)
+    {
+        var found = await duplicates.FindAsync(document, cancellationToken);
+        var ids = found.Select(f => f.Other.Id).ToList();
+
+        var visible = await db.Documents
+            .VisibleTo(User)
+            .Where(d => ids.Contains(d.Id))
+            .Select(d => d.Id)
+            .ToListAsync(cancellationToken);
+
+        return found.Select(f =>
+        {
+            var reason = f.Type switch
+            {
+                DuplicateMatchType.FileHash => "Exact duplicate: the same file as",
+                DuplicateMatchType.InvoiceNumber => "Same vendor and document number as",
+                _ => "Possible duplicate: same vendor and amount as"
+            };
+
+            return visible.Contains(f.Other.Id)
+                ? new DuplicateWarning(f.Other.Id, $"{reason} {f.Other.FileName}.")
+                : new DuplicateWarning(null, $"{reason} a draft uploaded by another user.");
+        }).ToList();
+    }
 
     private bool CanEdit(Document d) =>
         d.UploadedByUserId == UserId &&
@@ -335,6 +374,8 @@ public class DocumentsController(
 
         d.VendorName = Limit(f.VendorName, 200);
         d.InvoiceNumber = Limit(f.DocumentNumber, 100);
+        d.NormalizedVendorName = TextNormalizer.NormalizeOrNull(d.VendorName);
+        d.NormalizedInvoiceNumber = TextNormalizer.NormalizeOrNull(d.InvoiceNumber);
         d.DocumentDate = DateOnly.TryParseExact(
             f.DocumentDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var date) ? date : null;

@@ -31,7 +31,12 @@ function DocumentsPage() {
             <tbody>
               {documents.map((d) => (
                 <tr key={d.id}>
-                  <td><Link to={`/documents/${d.id}`}>{d.fileName}</Link></td>
+                  <td>
+                    <Link to={`/documents/${d.id}`}>{d.fileName}</Link>
+                    {d.isPossibleDuplicate && (
+                      <span className="badge text-bg-warning ms-2">Possible duplicate</span>
+                    )}
+                  </td>
                   <td>{d.documentType === 'CreditNote' ? 'Credit note' : 'Invoice'}</td>
                   <td>{d.vendorName}</td>
                   <td>{d.invoiceNumber}</td>
