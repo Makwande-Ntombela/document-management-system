@@ -52,3 +52,23 @@ export const changeRole = (id, role) =>
   apiFetch(`/api/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) })
 
 export const getDashboard = () => apiFetch('/api/dashboard')
+
+export const getDocuments = () => apiFetch('/api/documents')
+
+export function uploadDocument(file, documentType) {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('documentType', documentType)
+
+  return apiFetch('/api/documents', { method: 'POST', body: form })
+}
+
+export async function getDocumentFile(id) {
+  const response = await fetch(`${API_URL}/api/documents/${id}/file`, {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  })
+
+  if (!response.ok) throw new Error('Could not open the file.')
+
+  return response.blob()
+}

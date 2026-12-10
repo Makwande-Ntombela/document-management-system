@@ -6,10 +6,14 @@ import AdminUsersPage from './pages/AdminUsersPage'
 import ComingSoonPage from './pages/ComingSoonPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
+import DocumentsPage from './pages/DocumentsPage'
+import UploadPage from './pages/UploadPage'
 
 const PAGES = {
   '/': <DashboardPage />,
   '/admin/users': <AdminUsersPage />,
+  '/upload': <UploadPage />,
+  '/documents': <DocumentsPage />,
 }
 
 function App() {

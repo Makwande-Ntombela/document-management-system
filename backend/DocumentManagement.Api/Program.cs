@@ -75,6 +75,8 @@ builder.Services.AddAuthorizationBuilder()
 
 builder.Services.AddScoped<TokenService>();
 
+builder.Services.AddHttpClient<DocumentStorageService>();
+
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
     .Get<string[]>() ?? [];
