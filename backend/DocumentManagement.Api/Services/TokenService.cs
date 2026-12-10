@@ -17,7 +17,8 @@ public class TokenService(IConfiguration configuration)
         {
             new("sub", user.Id),
             new("email", user.Email!),
-            new("name", user.FullName)
+            new("name", user.FullName),
+            new("stamp", user.SecurityStamp ?? string.Empty)
         };
         claims.AddRange(roles.Select(role => new Claim("role", role)));
 

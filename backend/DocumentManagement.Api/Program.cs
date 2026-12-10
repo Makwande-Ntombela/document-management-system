@@ -37,6 +37,21 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var userManager = context.HttpContext.RequestServices
+                    .GetRequiredService<UserManager<ApplicationUser>>();
+                var user = await userManager.FindByIdAsync(
+                    context.Principal?.FindFirst("sub")?.Value ?? string.Empty);
+
+                if (user is null || user.SecurityStamp != context.Principal?.FindFirst("stamp")?.Value)
+                {
+                    context.Fail("This session is no longer valid.");
+                }
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,

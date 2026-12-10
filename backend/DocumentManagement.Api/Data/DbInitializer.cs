@@ -42,7 +42,7 @@ public static class DbInitializer
                 Check(await userManager.CreateAsync(user, password));
             }
 
-            if (!await userManager.IsInRoleAsync(user, role))
+            if ((await userManager.GetRolesAsync(user)).Count == 0)
             {
                 Check(await userManager.AddToRoleAsync(user, role));
             }

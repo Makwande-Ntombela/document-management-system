@@ -9,6 +9,9 @@ function Layout() {
       <nav className="navbar navbar-dark bg-dark">
         <div className="container">
           <Link className="navbar-brand" to="/">Document Management</Link>
+          {user.roles.includes('Admin') && (
+            <Link className="nav-link text-white me-auto ms-3" to="/admin/users">Users</Link>
+            )}
           <div className="d-flex align-items-center gap-3 text-white">
             <span>{user.fullName}</span>
             <span className="badge bg-info text-dark">{user.roles.join(', ')}</span>

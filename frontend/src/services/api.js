@@ -42,3 +42,11 @@ export const login = (email, password) =>
   })
 
 export const getMe = () => apiFetch('/api/auth/me')
+
+export const getUsers = () => apiFetch('/api/users')
+
+export const createUser = (user) =>
+  apiFetch('/api/users', { method: 'POST', body: JSON.stringify(user) })
+
+export const changeRole = (id, role) =>
+  apiFetch(`/api/users/${id}/role`, { method: 'PUT', body: JSON.stringify({ role }) })
