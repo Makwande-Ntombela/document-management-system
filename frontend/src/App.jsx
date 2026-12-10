@@ -9,12 +9,14 @@ import LoginPage from './pages/LoginPage'
 import DocumentsPage from './pages/DocumentsPage'
 import UploadPage from './pages/UploadPage'
 import ReviewPage from './pages/ReviewPage'
+import ApprovalsPage from './pages/ApprovalsPage'
 
 const PAGES = {
   '/': <DashboardPage />,
   '/admin/users': <AdminUsersPage />,
   '/upload': <UploadPage />,
-  '/documents': <DocumentsPage />,
+  '/documents': <DocumentsPage />, 
+  '/approvals': <ApprovalsPage />,
 }
 
 function App() {

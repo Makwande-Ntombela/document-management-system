@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
+import ApprovalPanel from '../components/ApprovalPanel'
 import {
-  deleteDocument, getDocument, getDocumentFile, retryExtraction, saveDocument,
+  deleteDocument, getDocument, getDocumentFile, replaceDocumentFile,
+  retryExtraction, saveDocument,
 } from '../services/api'
 
 const FIELDS = [
@@ -25,19 +27,23 @@ function ReviewPage() {
   const [data, setData] = useState(null)
   const [form, setForm] = useState(null)
   const [preview, setPreview] = useState('')
+  const [fileVersion, setFileVersion] = useState(0)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    let url
-
     getDocument(id)
       .then((result) => {
         setData(result)
         setForm(toForm(result.document))
       })
       .catch((err) => setError(err.message))
+  }, [id])
+
+  // Loaded separately so that it refreshes after the file is replaced
+  useEffect(() => {
+    let url
 
     getDocumentFile(id)
       .then((blob) => {
@@ -47,7 +53,7 @@ function ReviewPage() {
       .catch((err) => setError(err.message))
 
     return () => url && URL.revokeObjectURL(url)
-  }, [id])
+  }, [id, fileVersion])
 
   async function run(action, successMessage) {
     setError('')
@@ -75,6 +81,17 @@ function ReviewPage() {
       vatAmount: Number(form.vatAmount),
       totalAmount: Number(form.totalAmount),
     }), 'Details saved.')
+  }
+
+  function handleReplace(event) {
+    const file = event.target.files[0]
+    event.target.value = ''
+    if (!file) return
+
+    run(async () => {
+      await replaceDocumentFile(id, file)
+      setFileVersion((v) => v + 1)
+    }, 'File replaced. Check the details and save them.')
   }
 
   async function handleDelete() {
@@ -113,6 +130,8 @@ function ReviewPage() {
           {d.documentId && <Link to={`/documents/${d.documentId}`}>Open it</Link>}
         </div>
       ))}
+
+      <ApprovalPanel id={id} version={data} run={run} busy={busy} />
 
       <div className="row g-4">
         <div className="col-lg-7">
@@ -161,6 +180,14 @@ function ReviewPage() {
               </div>
             )}
           </fieldset>
+
+          {canEdit && (
+            <div className="mt-3">
+              <label className="form-label" htmlFor="replace">Replace the file</label>
+              <input id="replace" type="file" className="form-control" disabled={busy}
+                accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff" onChange={handleReplace} />
+            </div>
+          )}
 
           {canDelete && (
             <button type="button" className="btn btn-outline-danger mt-3"

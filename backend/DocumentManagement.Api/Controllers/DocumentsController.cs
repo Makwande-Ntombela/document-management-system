@@ -207,6 +207,69 @@ public class DocumentsController(
             : Invalid("This document is neither an invoice nor a credit note. Delete it and upload the correct file.");
     }
 
+    // The uploader can swap the file while it is a draft or after a rejection
+    [HttpPost("{id:guid}/file")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<IActionResult> ReplaceFile(
+        Guid id, IFormFile? file, CancellationToken cancellationToken)
+    {
+        var document = await Find(id, cancellationToken);
+        if (document is null) return Missing();
+        if (!CanEdit(document)) return Forbid();
+
+        var maxMb = configuration.GetValue("Upload:MaxSizeMb", 10);
+
+        if (file is null || file.Length == 0 || file.Length > maxMb * 1024 * 1024)
+            return Invalid($"Choose a file up to {maxMb} MB that is not empty.");
+
+        using var stream = new MemoryStream();
+        await file.CopyToAsync(stream, cancellationToken);
+        var bytes = stream.ToArray();
+
+        var signature = FileSignature.Detect(bytes);
+        var fileName = Path.GetFileName(file.FileName);
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+
+        if (signature is null || !signature.Value.Extensions.Contains(extension) || fileName.Length > 260)
+            return Invalid("Only real PDF, JPG, PNG and TIFF files are accepted.");
+
+        var (fields, result) = await RunExtraction(
+            id, bytes, signature.Value.ContentType, cancellationToken);
+
+        if (fields is not null && !IsFinancial(fields.DocumentKind))
+            return Invalid("That file is neither an invoice nor a credit note, so nothing was replaced.");
+
+        var oldKey = document.StorageKey;
+
+        document.FileName = fileName;
+        document.ContentType = signature.Value.ContentType;
+        document.FileSizeBytes = bytes.Length;
+        document.FileHash = Convert.ToHexString(SHA256.HashData(bytes));
+        document.StorageKey = $"{DateTime.UtcNow:yyyy/MM}/{Guid.NewGuid()}{extension}";
+
+        // The new details must be checked and saved again before submitting
+        Apply(document, fields);
+
+        await storage.UploadAsync(
+            document.StorageKey, bytes, document.ContentType, cancellationToken);
+
+        try
+        {
+            db.ExtractionResults.Add(result);
+            Audit("FileReplaced", id, $"{fileName}. Previous file kept as {oldKey}");
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            await storage.DeleteAsync(document.StorageKey);
+            throw;
+        }
+
+        await duplicates.SaveAsync(document, cancellationToken);
+
+        return NoContent();
+    }
+
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {

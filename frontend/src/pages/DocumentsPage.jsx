@@ -43,7 +43,10 @@ function DocumentsPage() {
                   <td className="text-end">
                     {d.signedTotal === null ? '' : money.format(d.signedTotal)}
                   </td>
-                  <td>{d.submissionNumber === 0 ? 'Draft' : d.status}</td>
+                    <td>    
+                    {d.submissionNumber === 0 ? 'Draft' : d.status}
+                    {d.currentApprovalStage !== 'None' && ` (${d.currentApprovalStage})`}
+                    </td>
                   <td>{d.uploadedBy}</td>
                 </tr>
               ))}

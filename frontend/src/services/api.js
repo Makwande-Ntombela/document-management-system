@@ -87,3 +87,21 @@ export const deleteDocument = (id) =>
 export const deleteUser = (id) => apiFetch(`/api/users/${id}`, { method: 'DELETE' })
 
 export const enableUser = (id) => apiFetch(`/api/users/${id}/enable`, { method: 'POST' })
+
+export const getApprovalQueue = () => apiFetch('/api/approvals')
+
+export const getApproval = (id) => apiFetch(`/api/approvals/${id}`)
+
+export const submitDocument = (id) =>
+  apiFetch(`/api/approvals/${id}/submit`, { method: 'POST' })
+
+// action is 'approve' or 'reject'
+export const decideDocument = (id, action, body) =>
+  apiFetch(`/api/approvals/${id}/${action}`, { method: 'POST', body: JSON.stringify(body) })
+
+export function replaceDocumentFile(id, file) {
+  const form = new FormData()
+  form.append('file', file)
+
+  return apiFetch(`/api/documents/${id}/file`, { method: 'POST', body: form })
+}
