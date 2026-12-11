@@ -99,6 +99,9 @@ export const submitDocument = (id) =>
 export const decideDocument = (id, action, body) =>
   apiFetch(`/api/approvals/${id}/${action}`, { method: 'POST', body: JSON.stringify(body) })
 
+export const overrideDocument = (id, body) =>
+  apiFetch(`/api/approvals/${id}/override`, { method: 'POST', body: JSON.stringify(body) })
+
 export function replaceDocumentFile(id, file) {
   const form = new FormData()
   form.append('file', file)

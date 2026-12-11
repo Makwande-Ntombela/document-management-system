@@ -10,7 +10,7 @@ public class GeminiClient(IConfiguration configuration, ILogger<GeminiClient> lo
 
     public string PrimaryModel => configuration["Gemini:Model"] ?? "gemini-3.5-flash-lite";
 
-    private string FallbackModel => configuration["Gemini:FallbackModel"] ?? "gemini-3.8-flash";
+    private string FallbackModel => configuration["Gemini:FallbackModel"] ?? "gemini-3.1-flash-lite";
 
     // "read" turns the reply into a result and throws if the reply is unusable
     public async Task<(T Result, string Model)> GenerateAsync<T>(

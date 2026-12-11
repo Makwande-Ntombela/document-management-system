@@ -78,7 +78,8 @@ public class ApprovalsController(
             isPending ? decideProblem : null,
             actions.Select(a => new HistoryDto(
                 a.SubmissionNumber, a.ApprovalStage.ToString(), a.Action.ToString(),
-                a.User.FullName, a.Comment, a.ActionDate)).ToList()));
+                a.User.FullName, a.Comment, a.ActionDate)).ToList(),
+            ApprovalWorkflowService.CanOverride(document, User)));
     }
 
     [HttpPost("{id:guid}/submit")]
@@ -129,6 +130,33 @@ public class ApprovalsController(
 
         workflow.Decide(document, UserId, decision, comment);
         await notifications.AddAsync(document, UserId, comment, cancellationToken);
+
+        return await Save(cancellationToken);
+    }
+
+    [HttpPost("{id:guid}/override")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Override(
+        Guid id, OverrideRequest request, CancellationToken cancellationToken)
+    {
+        var document = await Find(id, cancellationToken);
+        if (document is null) return Missing();
+
+        if (!ApprovalWorkflowService.CanOverride(document, User))
+            return Invalid("This document cannot be overridden.");
+
+        if (request.SubmissionNumber != document.SubmissionNumber ||
+            request.Stage != document.CurrentApprovalStage.ToString())
+            return Invalid("This document has changed. Reload the page and check it again.");
+
+        if (!Enum.TryParse<ApprovalDecision>(request.Decision, out var decision) ||
+            !Enum.IsDefined(decision))
+            return Invalid("Choose approve or reject.");
+
+        var reason = request.Comment.Trim();
+
+        workflow.Override(document, UserId, decision, reason);
+        await notifications.AddAsync(document, UserId, reason, cancellationToken);
 
         return await Save(cancellationToken);
     }

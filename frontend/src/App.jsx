@@ -7,20 +7,20 @@ import ComingSoonPage from './pages/ComingSoonPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import DocumentsPage from './pages/DocumentsPage'
-import UploadPage from './pages/UploadPage'
 import ReviewPage from './pages/ReviewPage'
 import ApprovalsPage from './pages/ApprovalsPage'
 import NotificationsPage from './pages/NotificationsPage'
 import ReportsPage from './pages/ReportsPage'
+import InsightsPage from './pages/InsightsPage'
 
 const PAGES = {
   '/': <DashboardPage />,
   '/admin/users': <AdminUsersPage />,
-  '/upload': <UploadPage />,
   '/documents': <DocumentsPage />, 
   '/approvals': <ApprovalsPage />,
   '/notifications': <NotificationsPage />,
   '/reports': <ReportsPage />,
+  '/insights': <InsightsPage />,
 }
 
 function App() {
@@ -30,6 +30,7 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route path="/documents/:id" element={<ReviewPage />} />
+          <Route path="/upload" element={<Navigate to="/documents" replace />} />
           {NAV_ITEMS.map((item) => (
             <Route key={item.path} element={<ProtectedRoute roles={item.roles} />}>
               <Route path={item.path}

@@ -164,6 +164,26 @@ a.stat:hover { border-color: var(--blue); color: var(--ink); }
 .stat-dot { width: 8px; height: 8px; border-radius: 50%; }
 .stat-value { font-size: 2.25rem; font-weight: 700; line-height: 1.2; margin-top: 0.5rem; }
 
+/* Charts */
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 34%) 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+}
+.bar-fill {
+  display: block;
+  height: 12px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--blue);
+}
+.bar-pending { background: #c98a00; }
+.bar-approved { background: #2e7d55; }
+.bar-rejected { background: #a12d3a; }
+.bar-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 /* Welcome and sign in */
 .welcome { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
 .welcome-intro {

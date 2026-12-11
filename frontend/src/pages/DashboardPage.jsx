@@ -33,7 +33,7 @@ function DashboardPage() {
     <>
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <h1 className="h3 mb-0">Welcome, {user.fullName}</h1>
-        <Link className="btn btn-primary" to="/upload">Upload a document</Link>
+        <Link className="btn btn-primary" to="/documents">Upload a document</Link>
       </div>
       {error && <div className="alert alert-danger">{error}</div>}
       {!summary && !error && <p>Loading...</p>}

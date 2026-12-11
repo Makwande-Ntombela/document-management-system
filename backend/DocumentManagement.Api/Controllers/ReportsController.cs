@@ -8,7 +8,7 @@ namespace DocumentManagement.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Admin,Manager,Finance,Viewer")]
+[Authorize(Roles = "Admin,Manager,Finance")]
 public class ReportsController(
     ReportService reports,
     InsightsService insights,
@@ -59,7 +59,7 @@ public class ReportsController(
 
         try
         {
-            return Ok(new { text = await insights.GenerateAsync(report, cancellationToken) });
+            return Ok(await insights.GenerateAsync(report, cancellationToken));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -56,7 +56,7 @@ public class DocumentsController(
 
         if (latest is { IsSuccessful: false })
         {
-            warnings.Add($"{latest.ErrorMessage} Click 'Read again with AI', or type the details in.");
+            warnings.Add($"{latest.ErrorMessage} Click 'Read again with AI', or 'Correct details' to type them in.");
         }
         else if (latest?.RawJson is not null)
         {
@@ -68,12 +68,18 @@ public class DocumentsController(
             }
             else if (kind == "credit_note" && document.DocumentType == DocumentType.Invoice)
             {
-                warnings.Add("This looks like a credit note, but it is marked as an invoice. Change the type and save.");
+                warnings.Add("This looks like a credit note, but it is marked as an invoice. Click 'Correct details', change the type and save.");
             }
             else if (kind == "invoice" && document.DocumentType == DocumentType.CreditNote)
             {
-                warnings.Add("This looks like an invoice, but it is marked as a credit note. Change the type and save.");
+                warnings.Add("This looks like an invoice, but it is marked as a credit note. Click 'Correct details', change the type and save.");
             }
+        }
+
+        if (warnings.Count == 0 && CanEdit(document) &&
+            document.ProcessingStatus == ProcessingStatus.Extracted)
+        {
+            warnings.Add("Some details are missing or don't add up. Click 'Correct details' and save.");
         }
 
         return Ok(new
@@ -247,7 +253,7 @@ public class DocumentsController(
         document.FileHash = Convert.ToHexString(SHA256.HashData(bytes));
         document.StorageKey = $"{DateTime.UtcNow:yyyy/MM}/{Guid.NewGuid()}{extension}";
 
-        // The new details must be checked and saved again before submitting
+        // A complete new reading is ready to submit; otherwise it must be corrected
         Apply(document, fields);
 
         await storage.UploadAsync(
@@ -326,6 +332,8 @@ public class DocumentsController(
         if (TextNormalizer.Normalize(vendor).Length == 0 || TextNormalizer.Normalize(number).Length == 0)
             return Invalid("Vendor and document number need letters or numbers.");
 
+        var before = Describe(document);
+
         document.DocumentType = type;
         document.VendorName = vendor;
         document.NormalizedVendorName = TextNormalizer.Normalize(vendor);
@@ -337,7 +345,8 @@ public class DocumentsController(
         document.TotalAmount = total;
         document.ProcessingStatus = ProcessingStatus.Confirmed;
 
-        Audit("DetailsConfirmed", id, $"{vendor} {number}, total {total}");
+        // Records what the AI value was and what the person changed it to
+        Audit("DetailsCorrected", id, $"Was: {before}. Now: {Describe(document)}");
         await db.SaveChangesAsync(cancellationToken);
         await duplicates.SaveAsync(document, cancellationToken);
 
@@ -446,8 +455,27 @@ public class DocumentsController(
         d.Subtotal = Clean(f.Subtotal);
         d.VatAmount = Clean(f.VatAmount);
         d.TotalAmount = Clean(f.TotalAmount);
-        d.ProcessingStatus = ProcessingStatus.Extracted;
+
+        // A complete reading can be submitted as it is
+        d.ProcessingStatus = IsComplete(d, f.DocumentKind)
+            ? ProcessingStatus.Confirmed
+            : ProcessingStatus.Extracted;
     }
+
+    private static bool IsComplete(Document d, string? kind) =>
+        kind == (d.DocumentType == DocumentType.CreditNote ? "credit_note" : "invoice") &&
+        d.NormalizedVendorName is not null &&
+        d.NormalizedInvoiceNumber is not null &&
+        d.DocumentDate is not null &&
+        d.Subtotal is { } subtotal &&
+        d.VatAmount is { } vat &&
+        d.TotalAmount is { } total &&
+        total > 0 &&
+        Math.Abs(subtotal + vat - total) <= 0.02m;
+
+    private static string Describe(Document d) =>
+        $"{d.DocumentType}, {d.VendorName}, {d.InvoiceNumber}, {d.DocumentDate:yyyy-MM-dd}, " +
+        $"{d.Subtotal} + {d.VatAmount} VAT = {d.TotalAmount}";
 
     private static string? Limit(string? value, int length) =>
         value is null || value.Length <= length ? value : value[..length];

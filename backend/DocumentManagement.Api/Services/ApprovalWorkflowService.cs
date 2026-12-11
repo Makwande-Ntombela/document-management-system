@@ -19,7 +19,7 @@ public class ApprovalWorkflowService(ApplicationDbContext db)
             return "This document has already been submitted.";
 
         if (document.ProcessingStatus != ProcessingStatus.Confirmed)
-            return "Check the details and click Save details before submitting.";
+            return "Check the warnings, then click 'Correct details' and save before submitting.";
 
         var latest = await db.ExtractionResults
             .Where(x => x.DocumentId == document.Id && x.IsSuccessful)
@@ -101,6 +101,36 @@ public class ApprovalWorkflowService(ApplicationDbContext db)
         }
 
         Audit(userId, document.Id, decision.ToString(), $"{stage} stage. {comment}");
+    }
+
+    // Admin may finish a document that is waiting for someone else, but never their own upload
+    public static bool CanOverride(Document document, ClaimsPrincipal user) =>
+        user.IsInRole(Roles.Admin) &&
+        document.SubmissionNumber > 0 &&
+        document.Status == DocumentStatus.Pending &&
+        document.CurrentApprovalStage != ApprovalStage.Finance &&
+        document.UploadedByUserId != user.FindFirst("sub")!.Value;
+
+    public void Override(Document document, string userId, ApprovalDecision decision, string reason)
+    {
+        var stage = document.CurrentApprovalStage;
+
+        db.ApprovalActions.Add(new ApprovalAction
+        {
+            DocumentId = document.Id,
+            UserId = userId,
+            ApprovalStage = stage,
+            SubmissionNumber = document.SubmissionNumber,
+            Action = decision,
+            Comment = $"Admin override: {reason}"
+        });
+
+        document.Status = decision == ApprovalDecision.Approved
+            ? DocumentStatus.Approved
+            : DocumentStatus.Rejected;
+        document.CurrentApprovalStage = ApprovalStage.None;
+
+        Audit(userId, document.Id, $"AdminOverride{decision}", $"At the {stage} stage. {reason}");
     }
 
     private void Audit(string userId, Guid documentId, string action, string details) =>

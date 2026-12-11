@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { decideDocument, getApproval, submitDocument } from '../services/api'
+import { decideDocument, getApproval, overrideDocument, submitDocument } from '../services/api'
 import StatusBadge from './StatusBadge'
 
 const stageName = (stage) => (stage === 'Finance' ? 'Finance/Admin' : stage)
@@ -25,6 +25,21 @@ function ApprovalPanel({ id, version, run, busy }) {
     run(() => decideDocument(id, action, body), successMessage)
   }
 
+  function override(decision) {
+    if (!window.confirm('This skips the remaining approval stages. Continue?')) return
+
+    const body = {
+      submissionNumber: state.submissionNumber,
+      stage: state.currentStage,
+      decision,
+      comment,
+    }
+    run(async () => {
+      await overrideDocument(id, body)
+      setComment('')
+    }, `${decision} by Admin override.`)
+  }
+
   return (
     <div className="card my-4">
       <div className="card-body">
@@ -34,7 +49,7 @@ function ApprovalPanel({ id, version, run, busy }) {
           <p>Waiting for: <strong>{stageName(state.currentStage)}</strong></p>
         )}
         {state.submitHint && <p className="text-muted">{state.submitHint}</p>}
-        {state.decideHint && <p className="text-muted">{state.decideHint}</p>}
+        {state.decideHint && !state.canOverride && <p className="text-muted">{state.decideHint}</p>}
 
         {state.canSubmit && (
           <button className="btn btn-success mb-3" disabled={busy}
@@ -55,6 +70,26 @@ function ApprovalPanel({ id, version, run, busy }) {
             <button className="btn btn-danger" disabled={busy || !comment.trim()}
               onClick={() => decide('reject', 'Rejected.')}>
               Reject
+            </button>
+          </div>
+        )}
+
+        {state.canOverride && (
+          <div className="mb-3">
+            <h3 className="h6 fw-bold">Admin override</h3>
+            <p className="text-muted small">
+              Finishes the document now, skipping the remaining stages. Your reason is recorded.
+            </p>
+            <textarea className="form-control mb-2" maxLength={900}
+              aria-label="Reason for override" placeholder="Reason (required)"
+              value={comment} onChange={(e) => setComment(e.target.value)} />
+            <button className="btn btn-primary me-2" disabled={busy || !comment.trim()}
+              onClick={() => override('Approved')}>
+              Approve now
+            </button>
+            <button className="btn btn-danger" disabled={busy || !comment.trim()}
+              onClick={() => override('Rejected')}>
+              Reject now
             </button>
           </div>
         )}

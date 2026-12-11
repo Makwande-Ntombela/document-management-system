@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getDocuments } from '../services/api'
 import StatusBadge from '../components/StatusBadge'
+import UploadPanel from '../components/UploadPanel'
 
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' })
 
@@ -9,13 +10,16 @@ function DocumentsPage() {
   const [documents, setDocuments] = useState(null)
   const [error, setError] = useState('')
 
-  useEffect(() => {
+  const load = useCallback(() => {
     getDocuments().then(setDocuments).catch((err) => setError(err.message))
   }, [])
+
+  useEffect(load, [load])
 
   return (
     <>
       <h1 className="h3 mb-3">Documents</h1>
+      <UploadPanel onChange={load} />
       {error && <div className="alert alert-danger">{error}</div>}
       {!documents && !error && <p>Loading...</p>}
       {documents?.length === 0 && <p>No documents yet.</p>}

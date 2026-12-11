@@ -32,6 +32,8 @@ function ReviewPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  // The AI's details stay locked until the uploader chooses to correct them
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     getDocument(id)
@@ -66,7 +68,7 @@ function ReviewPage() {
       const result = await getDocument(id)
       setData(result)
       setForm(toForm(result.document))
-      setMessage(successMessage)
+      setMessage(typeof successMessage === 'function' ? successMessage(result) : successMessage)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -76,12 +78,20 @@ function ReviewPage() {
 
   function handleSave(event) {
     event.preventDefault()
-    run(() => saveDocument(id, {
-      ...form,
-      subtotal: Number(form.subtotal),
-      vatAmount: Number(form.vatAmount),
-      totalAmount: Number(form.totalAmount),
-    }), 'Details saved.')
+    run(async () => {
+      await saveDocument(id, {
+        ...form,
+        subtotal: Number(form.subtotal),
+        vatAmount: Number(form.vatAmount),
+        totalAmount: Number(form.totalAmount),
+      })
+      setEditing(false)
+    }, 'Details saved.')
+  }
+
+  function handleCancel() {
+    setForm(toForm(data.document))
+    setEditing(false)
   }
 
   function handleReplace(event) {
@@ -92,7 +102,10 @@ function ReviewPage() {
     run(async () => {
       await replaceDocumentFile(id, file)
       setFileVersion((v) => v + 1)
-    }, 'File replaced. Check the details and save them.')
+      setEditing(false)
+    }, (result) => (result.document.processingStatus === 'ExtractionFailed'
+      ? 'File replaced.'
+      : 'Extraction complete.'))
   }
 
   async function handleDelete() {
@@ -148,7 +161,7 @@ function ReviewPage() {
         </div>
 
         <form className="col-lg-5" onSubmit={handleSave}>
-          <fieldset disabled={!canEdit || busy}>
+          <fieldset disabled={!editing || busy}>
             <label className="form-label" htmlFor="documentType">Document type</label>
             <select id="documentType" className="form-select mb-3"
               value={form.documentType} onChange={update('documentType')}>
@@ -171,16 +184,30 @@ function ReviewPage() {
               </div>
             )}
 
-            {canEdit && (
-              <div className="d-flex gap-2">
-                <button className="btn btn-primary">Save details</button>
-                <button type="button" className="btn btn-outline-secondary"
-                  onClick={() => run(() => retryExtraction(id), 'Document read again.')}>
-                  Read again with AI
-                </button>
-              </div>
-            )}
           </fieldset>
+
+          {/* The keys stop "Correct details" turning into a submit button mid-click */}
+          {canEdit && !editing && (
+            <div className="d-flex gap-2 mt-3">
+              <button key="correct" type="button" className="btn btn-outline-secondary"
+                disabled={busy} onClick={() => setEditing(true)}>
+                Correct details
+              </button>
+              <button key="retry" type="button" className="btn btn-outline-secondary" disabled={busy}
+                onClick={() => run(() => retryExtraction(id), 'Extraction complete.')}>
+                Read again with AI
+              </button>
+            </div>
+          )}
+          {canEdit && editing && (
+            <div className="d-flex gap-2 mt-3">
+              <button key="save" className="btn btn-primary" disabled={busy}>Save details</button>
+              <button key="cancel" type="button" className="btn btn-outline-secondary"
+                disabled={busy} onClick={handleCancel}>
+                Cancel
+              </button>
+            </div>
+          )}
 
           {canEdit && (
             <div className="mt-3">
