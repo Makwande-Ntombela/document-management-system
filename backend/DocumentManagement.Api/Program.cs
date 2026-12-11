@@ -82,6 +82,7 @@ builder.Services.AddScoped<ApprovalWorkflowService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddSingleton<InsightsService>();
+builder.Services.AddSingleton<GeminiClient>();
 
 // QuestPDF needs the licence type to be stated before it makes a PDF
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;

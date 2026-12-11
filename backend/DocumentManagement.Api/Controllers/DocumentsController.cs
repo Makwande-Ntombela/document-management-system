@@ -412,6 +412,7 @@ public class DocumentsController(
             var outcome = await extraction.ExtractAsync(bytes, contentType, cancellationToken);
 
             result.IsSuccessful = true;
+            result.ModelName = outcome.Model;
             result.RawJson = outcome.RawJson;
             result.InputTokens = outcome.InputTokens;
             result.OutputTokens = outcome.OutputTokens;
