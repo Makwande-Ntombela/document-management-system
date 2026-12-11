@@ -80,6 +80,10 @@ builder.Services.AddSingleton<DocumentExtractionService>();
 builder.Services.AddScoped<DuplicateDetectionService>();
 builder.Services.AddScoped<ApprovalWorkflowService>();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<ReportService>();
+
+// QuestPDF needs the licence type to be stated before it makes a PDF
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")

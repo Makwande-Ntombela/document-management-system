@@ -112,3 +112,20 @@ export const readAllNotifications = () =>
   apiFetch('/api/notifications/read-all', { method: 'POST' })
 
 export const getAudit = (id) => apiFetch(`/api/audit/${id}`)
+
+// Empty filters are left out of the address
+const query = (filters) =>
+  new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()
+
+export const getReport = (filters) => apiFetch(`/api/reports?${query(filters)}`)
+
+// format is 'pdf' or 'excel'
+export async function getReportFile(format, filters) {
+  const response = await fetch(`${API_URL}/api/reports/${format}?${query(filters)}`, {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  })
+
+  if (!response.ok) throw new Error('Could not create the export.')
+
+  return response.blob()
+}
