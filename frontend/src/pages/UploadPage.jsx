@@ -36,7 +36,7 @@ function UploadPage() {
       <h1 className="h3 mb-3">Upload a document</h1>
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <form onSubmit={handleSubmit}>
+      <form className="card card-body" onSubmit={handleSubmit}>
         <label className="form-label" htmlFor="type">Document type</label>
         <select id="type" className="form-select mb-3"
           value={documentType} onChange={(e) => setDocumentType(e.target.value)}>

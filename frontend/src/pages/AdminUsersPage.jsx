@@ -48,7 +48,7 @@ function AdminUsersPage() {
       {error && <div className="alert alert-danger">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
 
-      <form className="row g-2 mb-4" onSubmit={handleCreate}>
+      <form className="row g-2 mb-4 panel" onSubmit={handleCreate}>
         <div className="col-md-3">
           <input className="form-control" placeholder="Full name" required maxLength={150}
             value={form.fullName} onChange={update('fullName')} />

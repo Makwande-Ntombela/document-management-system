@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { getDocuments } from '../services/api'
+import StatusBadge from '../components/StatusBadge'
 
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' })
 
@@ -39,14 +40,16 @@ function DocumentsPage() {
                   </td>
                   <td>{d.documentType === 'CreditNote' ? 'Credit note' : 'Invoice'}</td>
                   <td>{d.vendorName}</td>
-                  <td>{d.invoiceNumber}</td>
-                  <td className="text-end">
+                  <td className="text-nowrap">{d.invoiceNumber}</td>
+                  <td className="text-end text-nowrap">
                     {d.signedTotal === null ? '' : money.format(d.signedTotal)}
                   </td>
-                    <td>    
-                    {d.submissionNumber === 0 ? 'Draft' : d.status}
-                    {d.currentApprovalStage !== 'None' && ` (${d.currentApprovalStage})`}
-                    </td>
+                  <td className="text-nowrap">
+                    <StatusBadge status={d.submissionNumber === 0 ? 'Draft' : d.status} />
+                    {d.currentApprovalStage !== 'None' && (
+                      <span className="text-muted small ms-2">with {d.currentApprovalStage}</span>
+                    )}
+                  </td>
                   <td>{d.uploadedBy}</td>
                 </tr>
               ))}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { decideDocument, getApproval, submitDocument } from '../services/api'
+import StatusBadge from './StatusBadge'
 
 const stageName = (stage) => (stage === 'Finance' ? 'Finance/Admin' : stage)
 
@@ -69,7 +70,7 @@ function ApprovalPanel({ id, version, run, busy }) {
                   <tr key={`${h.submissionNumber}-${h.stage}`}>
                     <td>{h.submissionNumber}</td>
                     <td>{stageName(h.stage)}</td>
-                    <td>{h.decision}</td>
+                    <td><StatusBadge status={h.decision} /></td>
                     <td>{h.by}</td>
                     <td>{new Date(h.date).toLocaleString('en-ZA')}</td>
                     <td>{h.comment}</td>

@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import { getDashboard } from '../services/api'
 
-function StatCard({ label, value, colour }) {
+// A card with "to" can be clicked
+function StatCard({ label, value, colour, to }) {
+  const Box = to ? Link : 'div'
+
   return (
     <div className="col-sm-6 col-lg-4">
-      <div className={`card h-100 border-start border-4 border-${colour}`}>
-        <div className="card-body">
-          <div className="text-muted">{label}</div>
-          <div className="display-6">{value}</div>
+      <Box className="card stat" to={to}>
+        <div className="stat-label">
+          <span className={`stat-dot bg-${colour}`} />
+          {label}
         </div>
-      </div>
+        <div className="stat-value">{value}</div>
+      </Box>
     </div>
   )
 }
@@ -26,22 +31,25 @@ function DashboardPage() {
 
   return (
     <>
-      <h1 className="h3 mb-4">Welcome, {user.fullName}</h1>
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h1 className="h3 mb-0">Welcome, {user.fullName}</h1>
+        <Link className="btn btn-primary" to="/upload">Upload a document</Link>
+      </div>
       {error && <div className="alert alert-danger">{error}</div>}
       {!summary && !error && <p>Loading...</p>}
 
       {summary && (
         <div className="row g-3">
+          {!user.roles.includes('Viewer') && (
+            <StatCard label="Waiting for your approval" to="/approvals"
+              value={summary.awaitingMyApproval} colour="primary" />
+          )}
+          <StatCard label="Needs your correction" to="/documents"
+            value={summary.needsMyCorrection} colour="danger" />
+          <StatCard label="Drafts" to="/documents" value={summary.drafts} colour="secondary" />
           <StatCard label="Pending" value={summary.pending} colour="warning" />
           <StatCard label="Approved" value={summary.approved} colour="success" />
           <StatCard label="Rejected" value={summary.rejected} colour="danger" />
-          {!user.roles.includes('Viewer') && (
-            <StatCard label="Waiting for your approval"
-              value={summary.awaitingMyApproval} colour="primary" />
-          )}
-          <StatCard label="Drafts" value={summary.drafts} colour="secondary" />
-          <StatCard label="Needs your correction"
-            value={summary.needsMyCorrection} colour="danger" />
         </div>
       )}
     </>

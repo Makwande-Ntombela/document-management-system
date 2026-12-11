@@ -25,26 +25,41 @@ function LoginPage() {
   }
 
   return (
-    <main className="container py-5" style={{ maxWidth: 420 }}>
-      <h1 className="h3 mb-4 text-center">Document Management</h1>
+    <main className="welcome">
+      <section className="welcome-intro">
+        <h1 className="welcome-name">Countersign</h1>
+        <p className="welcome-lead">
+          Upload an invoice or credit note. AI reads the details, and the right
+          people sign it off.
+        </p>
+        <ol className="welcome-steps">
+          <li>A reviewer checks the details</li>
+          <li>A manager approves the spend</li>
+          <li>Finance or Admin gives the final sign-off</li>
+        </ol>
+      </section>
 
-      <form className="card card-body shadow-sm" onSubmit={handleSubmit}>
-        {error && <div className="alert alert-danger">{error}</div>}
+      <section className="welcome-form">
+        <form onSubmit={handleSubmit}>
+          <h2 className="h4 fw-bold mb-4">Sign in to your account</h2>
 
-        <label className="form-label" htmlFor="email">Email</label>
-        <input id="email" type="email" className="form-control mb-3" required
-          autoComplete="username"
-          value={email} onChange={(e) => setEmail(e.target.value)} />
+          {error && <div className="alert alert-danger">{error}</div>}
 
-        <label className="form-label" htmlFor="password">Password</label>
-        <input id="password" type="password" className="form-control mb-4" required
-          autoComplete="current-password"
-          value={password} onChange={(e) => setPassword(e.target.value)} />
+          <label className="form-label" htmlFor="email">Email</label>
+          <input id="email" type="email" className="form-control mb-3" required
+            autoComplete="username"
+            value={email} onChange={(e) => setEmail(e.target.value)} />
 
-        <button className="btn btn-primary" disabled={busy}>
-          {busy ? 'Signing in...' : 'Sign in'}
-        </button>
-      </form>
+          <label className="form-label" htmlFor="password">Password</label>
+          <input id="password" type="password" className="form-control mb-4" required
+            autoComplete="current-password"
+            value={password} onChange={(e) => setPassword(e.target.value)} />
+
+          <button className="btn btn-primary w-100" disabled={busy}>
+            {busy ? 'Signing in...' : 'Sign in'}
+          </button>
+        </form>
+      </section>
     </main>
   )
 }

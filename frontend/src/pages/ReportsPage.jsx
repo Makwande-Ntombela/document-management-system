@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getReport, getReportFile } from '../services/api'
+import AiInsights from '../components/AiInsights'
 
 const EMPTY = { from: '', to: '', vendor: '', status: '', min: '', max: '' }
 
@@ -99,6 +100,8 @@ function ReportsPage() {
       {error && <div className="alert alert-danger">{error}</div>}
       {!report && !error && <p>Loading...</p>}
       {report && <p className="text-muted small">{report.description}</p>}
+            {/* The key clears old insights when the filters change */}
+      {report && <AiInsights key={JSON.stringify(applied)} filters={applied} />}
 
       {report?.sections.map((section) => (
         <div key={section.title} className="mb-4">

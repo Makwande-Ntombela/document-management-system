@@ -134,10 +134,10 @@ function ReviewPage() {
 
       <ApprovalPanel id={id} version={data} run={run} busy={busy} />
 
-      <div className="row g-4">
+      <div className="row g-4 panel">
         <div className="col-lg-7">
           {document.contentType === 'application/pdf' && preview && (
-            <iframe title="Document" src={preview} className="w-100 border" style={{ height: 600 }} />
+            <iframe title="Document" src={preview} className="w-100 border rounded-3 bg-white" style={{ height: 600 }} />
           )}
           {['image/png', 'image/jpeg'].includes(document.contentType) && preview && (
             <img src={preview} alt="Document" className="img-fluid border" />

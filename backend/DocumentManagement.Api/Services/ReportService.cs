@@ -24,6 +24,7 @@ public class ReportService(ApplicationDbContext db)
             Vendors(spend),
             ApprovalStatus(documents),
             Vat(spend),
+            AnomalyChecks.Build(spend),
             Detail(documents)
         ]);
     }

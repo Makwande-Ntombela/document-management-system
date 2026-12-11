@@ -30,16 +30,19 @@ function Layout() {
 
   return (
     <>
-      <nav className="navbar navbar-expand-lg navbar-dark bg-dark">
+         <nav className="navbar navbar-expand-xl app-nav">
         <div className="container">
-          <Link className="navbar-brand" to="/">Document Management</Link>
+            <Link className="navbar-brand" to="/">
+            <span className="brand-mark" />
+            Countersign
+          </Link>
           <button className="navbar-toggler" type="button" aria-label="Toggle menu"
             onClick={() => setOpen(!open)}>
             <span className="navbar-toggler-icon" />
           </button>
 
           <div className={`collapse navbar-collapse ${open ? 'show' : ''}`}>
-            <ul className="navbar-nav me-auto">
+            <ul className="navbar-nav me-auto ms-xl-2 gap-1">
               {items.map((item) => (
                 <li className="nav-item" key={item.path}>
                   <NavLink className="nav-link" to={item.path} end
@@ -52,9 +55,9 @@ function Layout() {
                 </li>
               ))}
             </ul>
-            <div className="d-flex align-items-center gap-3 text-white">
-              <span className="badge bg-info text-dark">{user.roles.join(', ')}</span>
-              <button className="btn btn-outline-light btn-sm" onClick={logout}>
+                        <div className="d-flex align-items-center gap-3 mt-2 mt-xl-0 ms-xl-2">
+              <span className="text-muted small">{user.roles.join(', ')}</span>
+              <button className="btn btn-outline-secondary btn-sm" onClick={logout}>
                 Log out
               </button>
             </div>

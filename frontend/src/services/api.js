@@ -129,3 +129,6 @@ export async function getReportFile(format, filters) {
 
   return response.blob()
 }
+
+export const getInsights = (filters) =>
+  apiFetch(`/api/reports/insights?${query(filters)}`, { method: 'POST' })
