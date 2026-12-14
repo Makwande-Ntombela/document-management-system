@@ -34,10 +34,31 @@ public class NotificationService(
         }
     }
 
-    private async Task<List<string>> ApproversFor(
-        Document document, string actorId, CancellationToken cancellationToken)
+    // Call after an Admin override. "stage" is where the document was waiting.
+    // The uploader hears the result; the people who would have approved it are told why it is gone
+    public async Task AddOverrideAsync(
+        Document document, string adminId, ApprovalStage stage, string reason,
+        CancellationToken cancellationToken)
     {
-        var stage = document.CurrentApprovalStage;
+        await AddAsync(document, adminId, reason, cancellationToken);
+
+        var name = $"{document.VendorName} {document.InvoiceNumber}";
+        var result = document.Status == DocumentStatus.Approved ? "approved" : "rejected";
+        var message = $"Admin {result} {name} without waiting for the {stage} stage. Reason: {reason}";
+
+        var others = await ApproversFor(document, adminId, cancellationToken, stage);
+
+        foreach (var userId in others.Where(id => id != document.UploadedByUserId))
+        {
+            Add(userId, document.Id, message);
+        }
+    }
+
+    private async Task<List<string>> ApproversFor(
+        Document document, string actorId, CancellationToken cancellationToken,
+        ApprovalStage? waitingAt = null)
+    {
+        var stage = waitingAt ?? document.CurrentApprovalStage;
 
         string[] roles = stage switch
         {

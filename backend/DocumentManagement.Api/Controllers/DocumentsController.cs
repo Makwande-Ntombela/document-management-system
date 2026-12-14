@@ -135,6 +135,16 @@ public class DocumentsController(
         if (fileName.Length > 260)
             return Invalid("The file name is too long.");
 
+        // Checked before the AI is called, so a duplicate costs nothing
+        var exact = await ExactDuplicateMessage(bytes, null, cancellationToken);
+        if (exact is not null)
+        {
+            Audit("UploadRejected", null, $"Exact duplicate file: {fileName}");
+            await db.SaveChangesAsync(cancellationToken);
+
+            return Invalid(exact);
+        }
+
         var id = Guid.NewGuid();
         var (fields, result) = await RunExtraction(
             id, bytes, signature.Value.ContentType, cancellationToken);
@@ -238,6 +248,9 @@ public class DocumentsController(
 
         if (signature is null || !signature.Value.Extensions.Contains(extension) || fileName.Length > 260)
             return Invalid("Only real PDF, JPG, PNG and TIFF files are accepted.");
+
+        var exact = await ExactDuplicateMessage(bytes, id, cancellationToken);
+        if (exact is not null) return Invalid(exact);
 
         var (fields, result) = await RunExtraction(
             id, bytes, signature.Value.ContentType, cancellationToken);
@@ -385,6 +398,29 @@ public class DocumentsController(
                 ? new DuplicateWarning(f.Other.Id, $"{reason} {f.Other.FileName}.")
                 : new DuplicateWarning(null, $"{reason} a draft uploaded by another user.");
         }).ToList();
+    }
+
+    // The same file cannot be added twice, whoever uploaded the first copy
+    private async Task<string?> ExactDuplicateMessage(
+        byte[] bytes, Guid? ignoreId, CancellationToken cancellationToken)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+
+        var other = await db.Documents
+            .AsNoTracking()
+            .Where(d => d.FileHash == hash && d.Id != ignoreId)
+            .Select(d => new { d.Id, d.FileName, d.UploadedByUserId, d.SubmissionNumber })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (other is null) return null;
+
+        // Other users' drafts are not named
+        var visible = other.SubmissionNumber > 0 ||
+            other.UploadedByUserId == UserId || User.IsInRole(Roles.Admin);
+
+        return visible
+            ? $"This exact file has already been uploaded as {other.FileName}, so it was not added."
+            : "This exact file has already been uploaded, so it was not added.";
     }
 
     private bool CanEdit(Document d) =>

@@ -155,8 +155,10 @@ public class ApprovalsController(
 
         var reason = request.Comment.Trim();
 
+        var waitingAt = document.CurrentApprovalStage;
+
         workflow.Override(document, UserId, decision, reason);
-        await notifications.AddAsync(document, UserId, reason, cancellationToken);
+        await notifications.AddOverrideAsync(document, UserId, waitingAt, reason, cancellationToken);
 
         return await Save(cancellationToken);
     }
