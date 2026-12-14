@@ -86,6 +86,34 @@ function InsightsPage() {
 
       {report && (
         <>
+          <div className="card mb-3">
+            <div className="card-body">
+              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 className="h5 mb-0">Insights and recommendations</h2>
+                <button className="btn btn-primary" onClick={generate} disabled={busy}>
+                  {busy ? 'Working...' : 'Generate with AI'}
+                </button>
+              </div>
+
+              {ai && (
+                <div className="row g-4 mt-1">
+                  {[['Insights', ai.insights], ['Recommendations', ai.recommendations]]
+                    .map(([title, lines]) => (
+                      <div key={title} className="col-lg-6">
+                        <h3 className="h6 fw-bold">{title}</h3>
+                        <ul className="mb-0">
+                          {lines.map((line) => <li key={line} className="mb-2">{line}</li>)}
+                        </ul>
+                      </div>
+                    ))}
+                  <p className="small text-muted mb-0">
+                    Written by AI from the figures below. Check them before acting.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="row g-3 mb-3">
             <div className="col-lg-6">
               <BarChart title="Net spend by month"
@@ -111,34 +139,6 @@ function InsightsPage() {
                   ))}
                 </div>
               </div>
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="card-body">
-              <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <h2 className="h5 mb-0">Insights and recommendations</h2>
-                <button className="btn btn-primary" onClick={generate} disabled={busy}>
-                  {busy ? 'Working...' : 'Generate with AI'}
-                </button>
-              </div>
-
-              {ai && (
-                <div className="row g-4 mt-1">
-                  {[['Insights', ai.insights], ['Recommendations', ai.recommendations]]
-                    .map(([title, lines]) => (
-                      <div key={title} className="col-lg-6">
-                        <h3 className="h6 fw-bold">{title}</h3>
-                        <ul className="mb-0">
-                          {lines.map((line) => <li key={line} className="mb-2">{line}</li>)}
-                        </ul>
-                      </div>
-                    ))}
-                  <p className="small text-muted mb-0">
-                    Written by AI from the figures above. Check them before acting.
-                  </p>
-                </div>
-              )}
             </div>
           </div>
         </>

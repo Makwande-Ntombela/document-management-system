@@ -103,13 +103,11 @@ public class ApprovalWorkflowService(ApplicationDbContext db)
         Audit(userId, document.Id, decision.ToString(), $"{stage} stage. {comment}");
     }
 
-    // Admin may finish a document that is waiting for someone else, but never their own upload
+    // Admin may finish any submitted document that is still waiting for approval
     public static bool CanOverride(Document document, ClaimsPrincipal user) =>
         user.IsInRole(Roles.Admin) &&
         document.SubmissionNumber > 0 &&
-        document.Status == DocumentStatus.Pending &&
-        document.CurrentApprovalStage != ApprovalStage.Finance &&
-        document.UploadedByUserId != user.FindFirst("sub")!.Value;
+        document.Status == DocumentStatus.Pending;
 
     public void Override(Document document, string userId, ApprovalDecision decision, string reason)
     {

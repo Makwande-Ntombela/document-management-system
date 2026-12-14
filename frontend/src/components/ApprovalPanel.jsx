@@ -58,7 +58,7 @@ function ApprovalPanel({ id, version, run, busy }) {
           </button>
         )}
 
-        {state.canDecide && (
+        {state.canDecide && !state.canOverride && (
           <div className="mb-3">
             <textarea className="form-control mb-2" maxLength={1000}
               aria-label="Comment" placeholder="Comment (required to reject)"
