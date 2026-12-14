@@ -220,19 +220,6 @@ Set these on the backend service. Never put them in the repository or in a `VITE
 8. As `finance@dms.test`, open **Reports**, filter, and export to PDF and Excel. Then open **AI Insights**.
 9. Log in as `viewer@dms.test`. Reports and AI Insights are not available.
 
-## Written answers
-
-**Which AI model did I use, and why?**
-Google Gemini. The primary model is `gemini-3.5-flash-lite` because it reads invoice PDFs and photos well, is fast, and has a generous free-tier allowance. A larger model hit usage limits during testing. If it fails, `gemini-3.1-flash-lite` is tried automatically. Both are used through the same code, so the models can be swapped in settings.
-
-**What does it cost per document?**
-Average input and output tokens per document, multiplied by the current Gemini price per million tokens. The token counts are stored in the ExtractionResults table. On the free tier the cost is zero.
-
-**What was the hardest problem?**
-Keeping the approval rules correct when two people act at once, separation of duties across resubmissions, or making AI extraction dependable with different file layouts and rate limits.
-
-**What would I improve with another week?**
-Automated tests for the approval rules, email notifications, a paid hosting plan that does not sleep, bulk upload, and stricter validation of extracted amounts against the document.
 
 ## Known limits
 
