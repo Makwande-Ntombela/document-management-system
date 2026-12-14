@@ -126,7 +126,7 @@ cd document-management-system
 
 ### 2. Backend secrets
 
-Secrets are kept in .NET User Secrets, outside the repository. Run these from the repository root, replacing each `****` with your own value:
+Secrets are kept in .NET User Secrets, outside the repository.
 
 ```
 dotnet user-secrets init --project backend/DocumentManagement.Api
